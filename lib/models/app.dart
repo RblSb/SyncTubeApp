@@ -625,7 +625,7 @@ class AppModel extends ChangeNotifier {
     if (!data.item.url.startsWith('http')) {
       data.item.url = 'http://${data.item.url}';
     }
-    data.item.url = Uri.encodeFull(data.item.url);
+    data.item.url = Uri.parse(data.item.url).toString();
     final url = data.item.url;
     if (url.contains('youtube.com/playlist')) {
       sendYoutubePlaylist(data);
@@ -634,7 +634,7 @@ class AppModel extends ChangeNotifier {
     double duration = 0;
     String title = "";
     var getRawData = true;
-    if (url.contains('youtu')) {
+    if (data.item.playerType == 'YoutubeType') {
       final info = await player.getYoutubeInfo(url);
       if (info != null) {
         duration = info.duration;
@@ -644,16 +644,17 @@ class AppModel extends ChangeNotifier {
     }
 
     if (getRawData) {
-      final List<Object> futures = await Future.wait([
-        player.getVideoDuration(url),
-        player.getVideoTitle(url),
-      ]);
-      duration = futures[0] as double;
-      if (duration == 0) {
+      final canCacheHls = data.item.doCache && PlayerModel.isHlsUrl(url);
+      final (videoDuration, videoTitle) = await (
+        player.getVideoDuration(url).onError<Exception>((_, _) => 0.0),
+        player.getVideoTitle(url).onError<Exception>((_, _) => data.item.title),
+      ).wait;
+      duration = videoDuration > 0 ? videoDuration : 0;
+      if (duration == 0 && !canCacheHls) {
         chat.addItem(ChatItem('Failed to add video.', ''));
         return;
       }
-      title = futures[1] as String;
+      title = videoTitle;
     }
 
     data.item.duration = duration;

@@ -228,21 +228,27 @@ class PlayerModel extends ChangeNotifier {
   }
 
   Future<double> getVideoDuration(String url) async {
-    if (url.contains('youtu')) url = (await getYoutubeVideoUrl(url)).video;
+    if (!isHlsUrl(url) && url.contains('youtu')) {
+      url = (await getYoutubeVideoUrl(url)).video;
+    }
     final controller = VideoPlayerController.networkUrl(Uri.parse(url));
     Duration? duration;
     try {
       await controller.initialize();
       duration = controller.value.duration;
-      controller.dispose();
     } catch (e) {
       print(e.toString());
+    } finally {
+      controller.dispose();
     }
     if (duration == null) return 0;
     return duration.inMilliseconds / 1000;
   }
 
+  static bool isHlsUrl(String url) => url.toLowerCase().contains('.m3u8');
+
   static String extractVideoId(String url) {
+    if (isHlsUrl(url)) return '';
     if (url.contains('youtu.be/')) {
       return RegExp(r'youtu.be\/([A-z0-9_-]+)').firstMatch(url)!.group(1)!;
     }
@@ -344,7 +350,8 @@ class PlayerModel extends ChangeNotifier {
   }
 
   Future<String> getVideoTitle(String url) async {
-    if (url.contains('youtu')) return getYoutubeVideoTitle(url);
+    if (!isHlsUrl(url) && url.contains('youtu'))
+      return getYoutubeVideoTitle(url);
 
     final matchName = RegExp(r'^(.+)\.(.+)');
     final decodedUrl = Uri.decodeFull(url);
