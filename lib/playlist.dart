@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'color_scheme.dart';
@@ -83,19 +83,10 @@ class _PlaylistEntryState extends State<PlaylistEntry>
     final theme = Theme.of(context);
     final isActive = widget.pos == widget.playlist.pos;
     final isIncomplete = _isIncomplete;
-    final isCached = item.doCache && item.isIncomplete == false;
     final progress = widget.playlist
         .itemProgress(item.url)
         .clamp(0.0, 1.0)
         .toDouble();
-
-    final Color bgColor = isIncomplete
-        ? theme.scaffoldBackgroundColor
-        : isActive
-        ? theme.primaryColor
-        : isCached
-        ? theme.cardColor
-        : theme.scaffoldBackgroundColor;
 
     final content = Padding(
       padding: containerPadding,
@@ -160,7 +151,9 @@ class _PlaylistEntryState extends State<PlaylistEntry>
       builder: (context, child) {
         return Container(
           decoration: BoxDecoration(
-            color: bgColor,
+            color: isActive
+                ? theme.primaryColor
+                : theme.scaffoldBackgroundColor,
             border: Border(
               bottom: BorderSide(color: theme.playlistItemBorder),
             ),
@@ -172,7 +165,9 @@ class _PlaylistEntryState extends State<PlaylistEntry>
                   child: FractionallySizedBox(
                     alignment: Alignment.centerLeft,
                     widthFactor: progress,
-                    child: Container(color: theme.cardColor),
+                    child: Container(
+                      color: isActive ? Colors.white24 : theme.cardColor,
+                    ),
                   ),
                 ),
               child!,

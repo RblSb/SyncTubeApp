@@ -3,7 +3,7 @@ description: SyncTube Android client
 
 publish_to: 'none'
 
-version: 1.0.0+40
+version: 1.0.0+41
 
 environment:
   sdk: ^3.10.0
@@ -30,6 +30,8 @@ dependencies:
   flutter:
     sdk: flutter
 
+  material_ui: any
+
   crypto: any
 
   collection: any
@@ -49,7 +51,7 @@ dependencies:
 
   http: ^1.6.0
 
-  youtube_explode_dart: ^3.0.5
+  youtube_explode_dart: ^3.1.0
 
   webview_flutter: ^4.13.1
 
@@ -57,7 +59,7 @@ dependencies:
 
   url_launcher: ^6.3.2
 
-  wakelock_plus: ^1.4.0
+  wakelock_plus: ^1.8.1
 
   native_device_orientation: ^2.0.4
 
@@ -67,12 +69,13 @@ dependencies:
 
   app_links: ^7.0.0
 
-  ota_update: ^7.0.2
+  ota_update: ^7.1.0
 
-  file_picker: ^12.0.0-beta.7
+  file_picker: ^13.1.0
 
   # cupertino_icons: ^1.0.0
 
+  # webview_flutter_android: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

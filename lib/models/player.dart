@@ -11,6 +11,7 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 import '../chat.dart';
 import '../subs/ass.dart';
 import '../subs/raw.dart';
+import '../utils/quality_switcher.dart';
 import '../utils/youtube_explode_webview.dart';
 import '../wsdata.dart';
 import './app.dart';
@@ -25,6 +26,9 @@ class PlayerModel extends ChangeNotifier {
   bool showControls = false;
   bool hasSubtitleTrack = false;
   Timer? controlsTimer;
+
+  List<QualityItem> availableQualities = [];
+  String? currentQuality;
 
   bool _showMessageIcon = false;
   bool get showMessageIcon => _showMessageIcon;
@@ -183,6 +187,19 @@ class PlayerModel extends ChangeNotifier {
         allowBackgroundPlayback: true,
       ),
     );
+
+    availableQualities = [];
+    currentQuality = null;
+    if (item.duration >= 300) {
+      QualitySwitcher.getQualities(url).then((qualities) {
+        if (qualities.length > 1) {
+          availableQualities = qualities;
+          final index = qualities.indexWhere((q) => q.url == url);
+          currentQuality = index != -1 ? qualities[index].quality : qualities.first.quality;
+          notifyListeners();
+        }
+      });
+    }
     controller?.addListener(notifyListeners);
     initPlayerFuture = controller?.initialize();
     initPlayerFuture?.whenComplete(() async {
@@ -595,6 +612,46 @@ class PlayerModel extends ChangeNotifier {
         ),
       );
     }
+  }
+
+  void changeQuality(QualityItem qualityItem) async {
+    if (qualityItem.quality == currentQuality) return;
+    if (controller == null) return;
+
+    final posD = await controller?.position;
+    final isPlaying = this.isPlaying();
+    final prevController = controller;
+    
+    currentQuality = qualityItem.quality;
+    notifyListeners();
+
+    controller = VideoPlayerController.networkUrl(
+      Uri.parse(qualityItem.url),
+      videoPlayerOptions: VideoPlayerOptions(
+        mixWithOthers: true,
+        allowBackgroundPlayback: true,
+      ),
+    );
+    
+    controller?.addListener(notifyListeners);
+    initPlayerFuture = controller?.initialize();
+    
+    initPlayerFuture?.whenComplete(() async {
+      prevController?.dispose();
+      final item = playlist.getItem(playlist.pos);
+      if (item != null) {
+        controller?.setClosedCaptionFile(_loadCaptions(item));
+      }
+      if (posD != null) {
+        await controller?.seekTo(posD);
+      }
+      if (isPlaying) {
+        await controller?.play();
+      }
+      notifyListeners();
+    });
+    
+    notifyListeners();
   }
 
   @override

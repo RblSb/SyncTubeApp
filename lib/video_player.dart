@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 // import 'package:perfect_volume_control/perfect_volume_control.dart';
 import 'package:provider/provider.dart';
@@ -14,6 +14,7 @@ import 'color_scheme.dart';
 import 'models/chat_panel.dart';
 import 'models/player.dart';
 import 'settings.dart';
+import 'utils/quality_switcher.dart';
 
 class VideoPlayerScreen extends StatelessWidget {
   VideoPlayerScreen({Key? key}) : super(key: key);
@@ -91,7 +92,7 @@ class VideoPlayerScreen extends StatelessWidget {
               textStyle: const TextStyle(fontSize: 16),
             ),
           _PlayPauseOverlay(player: player),
-          _ChatToggleButton(player: player),
+          _TopRightControls(player: player),
         ],
       ),
     );
@@ -463,6 +464,84 @@ class TvControls extends StatelessWidget {
   }
 }
 
+class _TopRightControls extends StatelessWidget {
+  const _TopRightControls({
+    Key? key,
+    required this.player,
+  }) : super(key: key);
+
+  final PlayerModel player;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topRight,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 5),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (player.showControls && player.availableQualities.isNotEmpty)
+              _SettingsButton(player: player),
+            _ChatToggleButton(player: player),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsButton extends StatelessWidget {
+  const _SettingsButton({
+    Key? key,
+    required this.player,
+  }) : super(key: key);
+
+  final PlayerModel player;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<QualityItem>(
+      icon: Icon(Icons.settings, color: Theme.of(context).playerIcon),
+      tooltip: 'Settings',
+      onSelected: (quality) {
+        player.changeQuality(quality);
+        player.hideControlsWithDelay();
+      },
+      onOpened: () => player.cancelControlsHide(),
+      onCanceled: () => player.hideControlsWithDelay(),
+      itemBuilder: (BuildContext context) {
+        return player.availableQualities.map((QualityItem quality) {
+          final isSelected = quality.quality == player.currentQuality;
+          return PopupMenuItem<QualityItem>(
+            value: quality,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    if (isSelected)
+                      const Icon(Icons.check, size: 18)
+                    else
+                      const SizedBox(width: 18),
+                    const SizedBox(width: 8),
+                    Text(quality.quality),
+                  ],
+                ),
+                Text(
+                  quality.size,
+                  style: const TextStyle(color: Colors.grey, fontSize: 12),
+                ),
+              ],
+            ),
+          );
+        }).toList();
+      },
+    );
+  }
+}
+
 class _ChatToggleButton extends StatelessWidget {
   const _ChatToggleButton({
     Key? key,
@@ -486,24 +565,18 @@ class _ChatToggleButton extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    return Align(
-      alignment: Alignment.topRight,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 5),
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 200),
-          child: showControls
-              ? IconButton(
-                  icon: _buildChatIcon(context, app.isChatVisible),
-                  tooltip: player.fullscreenTooltipText,
-                  onPressed: () {
-                    app.isChatVisible = !app.isChatVisible;
-                    player.hideControlsWithDelay();
-                  },
-                )
-              : _buildUnreadIcon(context),
-        ),
-      ),
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 200),
+      child: showControls
+          ? IconButton(
+              icon: _buildChatIcon(context, app.isChatVisible),
+              tooltip: player.fullscreenTooltipText,
+              onPressed: () {
+                app.isChatVisible = !app.isChatVisible;
+                player.hideControlsWithDelay();
+              },
+            )
+          : _buildUnreadIcon(context),
     );
   }
 
