@@ -751,7 +751,7 @@ packages:
     description:
       path: "packages/video_player/video_player"
       ref: HEAD
-      resolved-ref: "3b8fc69eefa5847091c5687a9d607edff019ce67"
+      resolved-ref: bf737d35a9767c025cfc42fcceed61e14342042d
       url: "https://github.com/RblSb/packages"
     source: git
     version: "2.14.1"
@@ -760,7 +760,7 @@ packages:
     description:
       path: "packages/video_player/video_player_android"
       ref: HEAD
-      resolved-ref: "3b8fc69eefa5847091c5687a9d607edff019ce67"
+      resolved-ref: bf737d35a9767c025cfc42fcceed61e14342042d
       url: "https://github.com/RblSb/packages"
     source: git
     version: "2.13.0"
@@ -769,7 +769,7 @@ packages:
     description:
       path: "packages/video_player/video_player_avfoundation"
       ref: HEAD
-      resolved-ref: "3b8fc69eefa5847091c5687a9d607edff019ce67"
+      resolved-ref: bf737d35a9767c025cfc42fcceed61e14342042d
       url: "https://github.com/RblSb/packages"
     source: git
     version: "2.12.5"
@@ -778,7 +778,7 @@ packages:
     description:
       path: "packages/video_player/video_player_platform_interface"
       ref: HEAD
-      resolved-ref: "3b8fc69eefa5847091c5687a9d607edff019ce67"
+      resolved-ref: bf737d35a9767c025cfc42fcceed61e14342042d
       url: "https://github.com/RblSb/packages"
     source: git
     version: "6.9.0"
@@ -787,7 +787,7 @@ packages:
     description:
       path: "packages/video_player/video_player_web"
       ref: HEAD
-      resolved-ref: "3b8fc69eefa5847091c5687a9d607edff019ce67"
+      resolved-ref: bf737d35a9767c025cfc42fcceed61e14342042d
       url: "https://github.com/RblSb/packages"
     source: git
     version: "2.4.0"

@@ -29,6 +29,7 @@ class PlayerModel extends ChangeNotifier {
 
   List<QualityItem> availableQualities = [];
   String? currentQuality;
+  String? _externalAudioUrl;
 
   bool _showMessageIcon = false;
   bool get showMessageIcon => _showMessageIcon;
@@ -165,21 +166,16 @@ class PlayerModel extends ChangeNotifier {
       final relativeHost = app.getChannelLink();
       url = '$relativeHost${url}';
     }
-    // external audio doesn't support mixing with video
-    // var voiceOverTrack = item.voiceOverTrack ?? '';
-    // if (voiceOverTrack.startsWith('/')) {
-    //   final relativeHost = app.getChannelLink();
-    //   voiceOverTrack = '$relativeHost${voiceOverTrack}';
-    // }
     String? audioUrl;
     if (url.contains('youtu')) {
       final ytData = await getYoutubeVideoUrl(url, mutexOnly: false);
       url = ytData.video;
       audioUrl = ytData.audio;
     }
+    _externalAudioUrl = audioUrl;
     pause();
     final prevController = controller;
-    controller = VideoPlayerController.networkUrl(
+    final current = controller = VideoPlayerController.networkUrl(
       Uri.parse(url),
       // closedCaptionFile: _loadCaptions(item),
       videoPlayerOptions: VideoPlayerOptions(
@@ -204,6 +200,7 @@ class PlayerModel extends ChangeNotifier {
     initPlayerFuture = controller?.initialize();
     initPlayerFuture?.whenComplete(() async {
       prevController?.dispose();
+      if (controller != current || !current.value.isInitialized) return;
       controller?.setClosedCaptionFile(_loadCaptions(item)).whenComplete(() {
         notifyListeners();
       });
@@ -212,19 +209,28 @@ class PlayerModel extends ChangeNotifier {
           type: 'VideoLoaded',
         ),
       );
-      List<String> audioUrls = [];
-      if (audioUrl != null) {
-        audioUrls.add(audioUrl);
-      }
-      // if (voiceOverTrack.isNotEmpty) {
-      //   audioUrls.add(voiceOverTrack);
-      // }
-      if (audioUrls.isNotEmpty) {
-        await controller?.setExternalAudioTracks(audioUrls);
-      }
+      await _setAudioTracks(current, item);
     });
     _isFitWidth = false;
     notifyListeners();
+  }
+
+  Future<void> _setAudioTracks(
+    VideoPlayerController current,
+    VideoList item,
+  ) async {
+    final audioUrl = _externalAudioUrl;
+    if (audioUrl != null) await current.setExternalAudioTracks([audioUrl]);
+
+    final track = item.voiceOverTrack?.trim();
+    if (track == null || track.isEmpty || controller != current) return;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final url = Uri.parse(app.getChannelLink()).resolve(track);
+      await current.setVoiceOverTrack(url.toString());
+    } on Exception catch (error) {
+      debugPrint('Could not attach voice-over: $error');
+    }
   }
 
   Future<double> getVideoDuration(String url) async {
@@ -632,7 +638,7 @@ class PlayerModel extends ChangeNotifier {
     currentQuality = qualityItem.quality;
     notifyListeners();
 
-    controller = VideoPlayerController.networkUrl(
+    final current = controller = VideoPlayerController.networkUrl(
       Uri.parse(qualityItem.url),
       videoPlayerOptions: VideoPlayerOptions(
         mixWithOthers: true,
@@ -645,9 +651,12 @@ class PlayerModel extends ChangeNotifier {
     
     initPlayerFuture?.whenComplete(() async {
       prevController?.dispose();
+      if (controller != current || !current.value.isInitialized) return;
       final item = playlist.getItem(playlist.pos);
       if (item != null) {
         controller?.setClosedCaptionFile(_loadCaptions(item));
+        await _setAudioTracks(current, item);
+        if (controller != current) return;
       }
       if (posD != null) {
         await controller?.seekTo(posD);
