@@ -80,7 +80,7 @@ class _ServerListPageState extends State<ServerListPage> {
     Settings.isTV = await _checkTvMode();
 
     final isArm8 = await isArm64();
-    latestApkUrl = isArm8 ? latestApkUrlArm8 : latestApkUrl;
+    latestApkUrl = isArm8 ? latestApkUrlArm8 : latestApkUrlArm7;
 
     final prefs = await SharedPreferencesAsync();
     var strings = await prefs.getStringList('serverListItems') ?? [];
@@ -100,6 +100,7 @@ class _ServerListPageState extends State<ServerListPage> {
   }
 
   Future<bool> _checkTvMode() async {
+    if (!Platform.isAndroid) return false;
     DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
     AndroidDeviceInfo androidInfo = await deviceInfo.androidInfo;
     return androidInfo.systemFeatures.contains('android.software.leanback') ||
@@ -198,7 +199,7 @@ class _ServerListPageState extends State<ServerListPage> {
     var link = item.url;
     if (!link.contains('://')) link = 'http://$link';
     final uri = Uri.parse(link);
-    final protocol = uri.scheme == 'https' ? 'wss' : 'ws';
+    final protocol = uri.scheme == 'https' || uri.scheme == 'wss' ? 'wss' : 'ws';
     var port = uri.port == 0 ? '' : ':${uri.port}';
     if (uri.scheme == 'http' && uri.port == 80) port = '';
     if (uri.scheme == 'https' && uri.port == 443) port = '';

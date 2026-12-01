@@ -63,22 +63,14 @@ class ChatModel extends ChangeNotifier {
       }
     }
     _emotes = emotes;
-    emotesPattern = RegExp(
-      '(' +
-          escapeRegExp(
-            emotes.map((e) => e.name).join('\t'),
-          ).replaceAll('\t', '|') +
-          ')',
-    );
+    final pattern = emotes
+        .where((e) => e.name.isNotEmpty)
+        .map((e) => RegExp.escape(e.name))
+        .join('|');
+    emotesPattern = pattern.isEmpty
+        ? null
+        : RegExp('(?:^|(?<= ))($pattern)(?!\\S)');
     notifyListeners();
-  }
-
-  final matchRegExp = RegExp(r'/([.*+?^${}()|[\]\\])');
-
-  String escapeRegExp(String regex) {
-    return regex.replaceAllMapped(matchRegExp, (match) {
-      return '\\${match.group(1)}';
-    });
   }
 
   void sendLogin(Login login) {
@@ -186,7 +178,7 @@ class ChatModel extends ChangeNotifier {
     if (item == null) return;
     var itemUrl = item.url;
     if (itemUrl.contains('/cache/')) {
-      itemUrl = itemUrl.replaceAll("/cache/", "youtu.be/");
+      itemUrl = 'youtu.be/${itemUrl.split('/cache/').last}';
     }
     final id = PlayerModel.extractVideoId(itemUrl);
     if (id.isEmpty) return;

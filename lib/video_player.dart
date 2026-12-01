@@ -32,6 +32,9 @@ class VideoPlayerScreen extends StatelessWidget {
             return const Center(child: CircularProgressIndicator());
 
           case .done:
+            if (snapshot.hasError) {
+              return Center(child: Text(snapshot.error.toString()));
+            }
             if (Settings.isTV) {
               return TvControls(
                 child: buildPlayer(player),

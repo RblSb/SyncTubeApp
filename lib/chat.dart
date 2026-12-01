@@ -262,11 +262,11 @@ class _ChatState extends State<Chat> {
             Expanded(
               child: TextField(
                 inputFormatters: [
-                  if (chat.isUnknownClient)
+                  if (chat.isUnknownClient && !chat.showPasswordField) ...[
                     FilteringTextInputFormatter.deny(RegExp('[&^<>\'"]')),
-                  chat.isUnknownClient
-                      ? LengthLimitingTextInputFormatter(chat.maxLoginLength)
-                      : LengthLimitingTextInputFormatter(chat.maxMessageLength),
+                    LengthLimitingTextInputFormatter(chat.maxLoginLength),
+                  ] else if (!chat.isUnknownClient)
+                    LengthLimitingTextInputFormatter(chat.maxMessageLength),
                 ],
                 textCapitalization: TextCapitalization.sentences,
                 controller: textController,
