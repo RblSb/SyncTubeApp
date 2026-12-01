@@ -53,11 +53,6 @@
         <meta-data
             android:name="flutter_deeplinking_enabled"
             android:value="false" />
-        <!-- todo remove when video_player will be fixed -->
-        <meta-data
-            android:name="io.flutter.embedding.android.EnableImpeller"
-            android:value="false"
-        />
         <!-- custom: for ota update -->
         <provider
                 android:name="sk.fourq.otaupdate.OtaUpdateFileProvider"
