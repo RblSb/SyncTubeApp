@@ -15,6 +15,7 @@ import 'models/app.dart';
 import 'models/player.dart';
 import 'playlist.dart';
 import 'settings.dart';
+import 'utils/android_playback_service.dart';
 import 'video_player.dart';
 import 'wsdata.dart';
 
@@ -41,6 +42,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     app = AppModel(widget.url);
+    AndroidPlaybackService.attach(app);
     fileUploader = FileUploader(app, widget.url);
     Settings.load(app);
     WakelockPlus.enable();
@@ -474,6 +476,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
   @override
   void dispose() {
     print('app disposed');
+    AndroidPlaybackService.detach(app);
     super.dispose();
     app.dispose();
     orientationListener?.cancel();

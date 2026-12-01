@@ -101,7 +101,7 @@ class PlayerModel extends ChangeNotifier {
     await controller?.play();
   }
 
-  void seekTo(Duration duration) async {
+  Future<void> seekTo(Duration duration) async {
     if (!isVideoLoaded()) return;
     await controller?.seekTo(duration);
   }
