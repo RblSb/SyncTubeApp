@@ -3,7 +3,7 @@ description: SyncTube Android client
 
 publish_to: 'none'
 
-version: 1.0.0+41
+version: 1.0.0+42
 
 environment:
   sdk: ^3.10.0

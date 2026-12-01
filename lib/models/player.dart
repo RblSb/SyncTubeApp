@@ -89,7 +89,6 @@ class PlayerModel extends ChangeNotifier {
   }
 
   void pause() async {
-    if (!isVideoLoaded()) return;
     await controller?.pause();
   }
 
@@ -142,23 +141,34 @@ class PlayerModel extends ChangeNotifier {
     return item.title;
   }
 
+  VideoPlayerController _createController(String url) {
+    return VideoPlayerController.networkUrl(
+      Uri.parse(url),
+      videoPlayerOptions: VideoPlayerOptions(
+        mixWithOthers: true,
+        allowBackgroundPlayback: true,
+      ),
+    )..addListener(notifyListeners);
+  }
+
   void loadVideo(int pos) async {
     playlist.setPos(pos);
-    initPlayerFuture = null;
-    final item = playlist.getItem(playlist.pos);
-    if (item == null) return;
-    if (!item.isPlayable()) {
+    pause();
+    availableQualities = [];
+    currentQuality = null;
+    final item = playlist.getItem(pos);
+    if (item == null || !item.isPlayable()) {
+      initPlayerFuture = item == null && isVideoLoaded()
+          ? Future.value()
+          : null;
       notifyListeners();
       return;
     }
+    controller?.dispose();
+    controller = null;
     if (isIframe()) {
-      final old = controller;
-      controller = null;
-      initPlayerFuture = Future.microtask(() => null);
+      initPlayerFuture = Future.value();
       notifyListeners();
-      initPlayerFuture?.whenComplete(() {
-        Future.delayed(const Duration(seconds: 1), () => old?.dispose());
-      });
       return;
     }
     var url = item.url;
@@ -167,28 +177,21 @@ class PlayerModel extends ChangeNotifier {
       url = '$relativeHost${url}';
     }
     String? audioUrl;
-    if (url.contains('youtu')) {
-      final ytData = await getYoutubeVideoUrl(url, mutexOnly: false);
+    if (extractVideoId(url).isNotEmpty) {
+      final lookup = getYoutubeVideoUrl(url, mutexOnly: false);
+      initPlayerFuture = lookup;
+      notifyListeners();
+      final ytData = await lookup;
+      if (initPlayerFuture != lookup) return;
       url = ytData.video;
       audioUrl = ytData.audio;
     }
     _externalAudioUrl = audioUrl;
-    pause();
-    final prevController = controller;
-    final current = controller = VideoPlayerController.networkUrl(
-      Uri.parse(url),
-      // closedCaptionFile: _loadCaptions(item),
-      videoPlayerOptions: VideoPlayerOptions(
-        mixWithOthers: true,
-        allowBackgroundPlayback: true,
-      ),
-    );
-
-    availableQualities = [];
-    currentQuality = null;
+    final current = controller = _createController(url);
+    final init = initPlayerFuture = current.initialize();
     if (item.duration >= 300) {
       QualitySwitcher.getQualities(url).then((qualities) {
-        if (qualities.length > 1) {
+        if (initPlayerFuture == init && qualities.length > 1) {
           availableQualities = qualities;
           final index = qualities.indexWhere((q) => q.url == url);
           currentQuality = index != -1 ? qualities[index].quality : qualities.first.quality;
@@ -196,23 +199,13 @@ class PlayerModel extends ChangeNotifier {
         }
       });
     }
-    controller?.addListener(notifyListeners);
-    initPlayerFuture = controller?.initialize();
-    initPlayerFuture?.whenComplete(() async {
-      prevController?.dispose();
-      if (controller != current || !current.value.isInitialized) return;
-      controller?.setClosedCaptionFile(_loadCaptions(item)).whenComplete(() {
-        notifyListeners();
-      });
-      app.send(
-        WsData(
-          type: 'VideoLoaded',
-        ),
-      );
-      await _setAudioTracks(current, item);
-    });
     _isFitWidth = false;
     notifyListeners();
+    await init;
+    if (initPlayerFuture != init) return;
+    current.setClosedCaptionFile(_loadCaptions(item));
+    app.send(WsData(type: 'VideoLoaded'));
+    await _setAudioTracks(current, item);
   }
 
   Future<void> _setAudioTracks(
@@ -234,7 +227,7 @@ class PlayerModel extends ChangeNotifier {
   }
 
   Future<double> getVideoDuration(String url) async {
-    if (!isHlsUrl(url) && url.contains('youtu')) {
+    if (extractVideoId(url).isNotEmpty) {
       url = (await getYoutubeVideoUrl(url)).video;
     }
     final controller = VideoPlayerController.networkUrl(Uri.parse(url));
@@ -253,22 +246,16 @@ class PlayerModel extends ChangeNotifier {
 
   static bool isHlsUrl(String url) => url.toLowerCase().contains('.m3u8');
 
+  static final _youtubeVideoId = RegExp(
+    r'^(?:(?:https?:)?//)?(?:'
+    r'(?:[\w-]+\.)*youtube\.com/(?:[^#\s]*?[?&]v=|embed/|shorts/)|'
+    r'youtu\.be/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])',
+    caseSensitive: false,
+  );
+
   static String extractVideoId(String url) {
     if (isHlsUrl(url)) return '';
-    if (url.contains('youtu.be/')) {
-      return RegExp(r'youtu.be\/([A-z0-9_-]+)').firstMatch(url)!.group(1)!;
-    }
-    if (url.contains('youtube.com/embed/')) {
-      return RegExp(r'embed\/([A-z0-9_-]+)').firstMatch(url)!.group(1)!;
-    }
-    if (url.contains('youtube.com/shorts/')) {
-      return RegExp(
-        r'/youtube\.com\/shorts\/([A-z0-9_-]+)',
-      ).firstMatch(url)!.group(1)!;
-    }
-    final r = RegExp(r'v=([A-z0-9_-]+)');
-    if (!r.hasMatch(url)) return '';
-    return r.firstMatch(url)!.group(1)!;
+    return _youtubeVideoId.firstMatch(url)?.group(1) ?? '';
   }
 
   Future<({String video, String? audio})> getYoutubeVideoUrl(
@@ -356,8 +343,7 @@ class PlayerModel extends ChangeNotifier {
   }
 
   Future<String> getVideoTitle(String url) async {
-    if (!isHlsUrl(url) && url.contains('youtu'))
-      return getYoutubeVideoTitle(url);
+    if (extractVideoId(url).isNotEmpty) return getYoutubeVideoTitle(url);
 
     final matchName = RegExp(r'^(.+)\.(.+)');
     final decodedUrl = Uri.decodeFull(url);
@@ -438,7 +424,7 @@ class PlayerModel extends ChangeNotifier {
   }
 
   Future<ClosedCaptionFile>? _loadCaptions(VideoList item) {
-    if (item.url.contains('youtu')) {
+    if (extractVideoId(item.url).isNotEmpty) {
       return _loadYoutubeCaptionsFuture(item.url);
     }
     var subsUrl = item.subs ?? '';
@@ -607,6 +593,7 @@ class PlayerModel extends ChangeNotifier {
 
   void sendPlayerState(bool state) async {
     if (!isVideoLoaded()) return;
+    if (playlist.isEmpty()) return;
     if (!app.isLeader()) return;
     final posD = await controller?.position ?? Duration();
     final time = posD.inMilliseconds / 1000;
@@ -629,52 +616,38 @@ class PlayerModel extends ChangeNotifier {
 
   void changeQuality(QualityItem qualityItem) async {
     if (qualityItem.quality == currentQuality) return;
-    if (controller == null) return;
-
-    final posD = await controller?.position;
-    final isPlaying = this.isPlaying();
     final prevController = controller;
-    
-    currentQuality = qualityItem.quality;
-    notifyListeners();
+    final item = playlist.getItem(playlist.pos);
+    if (prevController == null || item == null) return;
+    final posD = await prevController.position;
+    if (controller != prevController || !availableQualities.contains(qualityItem)) {
+      return;
+    }
+    final isPlaying = this.isPlaying();
+    prevController.dispose();
 
-    final current = controller = VideoPlayerController.networkUrl(
-      Uri.parse(qualityItem.url),
-      videoPlayerOptions: VideoPlayerOptions(
-        mixWithOthers: true,
-        allowBackgroundPlayback: true,
-      ),
-    );
-    
-    controller?.addListener(notifyListeners);
-    initPlayerFuture = controller?.initialize();
-    
-    initPlayerFuture?.whenComplete(() async {
-      prevController?.dispose();
-      if (controller != current || !current.value.isInitialized) return;
-      final item = playlist.getItem(playlist.pos);
-      if (item != null) {
-        controller?.setClosedCaptionFile(_loadCaptions(item));
-        await _setAudioTracks(current, item);
-        if (controller != current) return;
-      }
-      if (posD != null) {
-        await controller?.seekTo(posD);
-      }
-      if (isPlaying) {
-        await controller?.play();
-      }
-      notifyListeners();
-    });
-    
+    currentQuality = qualityItem.quality;
+
+    final current = controller = _createController(qualityItem.url);
+    final init = initPlayerFuture = current.initialize();
+
     notifyListeners();
+    await init;
+    if (initPlayerFuture != init) return;
+    current.setClosedCaptionFile(_loadCaptions(item));
+    await _setAudioTracks(current, item);
+    if (initPlayerFuture != init) return;
+    if (posD != null) await current.seekTo(posD);
+    if (isPlaying && initPlayerFuture == init) await current.play();
   }
 
   @override
   void dispose() async {
     print('PlayerModel disposed');
-    await controller?.dispose();
+    initPlayerFuture = null;
+    final previous = controller;
     controller = null;
+    await previous?.dispose();
     super.dispose();
   }
 }

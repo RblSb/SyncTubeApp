@@ -252,6 +252,10 @@ class AppModel extends ChangeNotifier {
     return false;
   }
 
+  bool get _canSyncPlayback =>
+      player.isVideoLoaded() &&
+      playlist.getItem(playlist.pos)?.isPlayable() == true;
+
   void onMessage(dynamic json) {
     final data = WsData.fromJson(jsonDecode(json));
     switch (data.type) {
@@ -274,7 +278,7 @@ class AppModel extends ChangeNotifier {
           if (item == null || !item.isPlayable()) return;
           send(WsData(type: 'GetTime'));
         });
-        final prevActiveUrl = playlist.getItem(playlist.pos)?.url ?? '';
+        final previousItem = playlist.getItem(playlist.pos);
         playlist.setPos(type.itemPos);
         playlist.update(type.videoList);
         clients = type.clients;
@@ -286,8 +290,9 @@ class AppModel extends ChangeNotifier {
           type.history.map((e) => ChatItem(e.name, e.text, e.time)).toList(),
         );
         playlist.setPlaylistLock(type.isPlaylistOpen);
-        final activeUrl = playlist.getItem(playlist.pos)?.url ?? '';
-        if (prevActiveUrl != activeUrl) {
+        final activeItem = playlist.getItem(playlist.pos);
+        if (previousItem?.url != activeItem?.url ||
+            previousItem?.isPlayable() != activeItem?.isPlayable()) {
           player.loadVideo(playlist.pos);
         }
         chat.setEmotes(type.config.emotes, getChannelLink());
@@ -393,30 +398,22 @@ class AppModel extends ChangeNotifier {
         if (index == -1) return;
         final isCurrent = playlist.getItem(playlist.pos)!.url == type.url;
         playlist.removeItem(index);
-        if (isCurrent && playlist.length > 0) player.loadVideo(playlist.pos);
-
-        if (!player.isVideoLoaded()) return;
-        if (playlist.isEmpty()) {
-          player.pause();
-        }
+        if (isCurrent) player.loadVideo(playlist.pos);
         break;
       case 'SkipVideo':
         final type = data.skipVideo!;
         final url = type.url;
         final index = playlist.indexWhere((item) => item.url == url);
         if (index == -1) return;
-        playlist.skipItem();
-        if (playlist.length == 0) return;
+        playlist.skipItem(index);
         player.loadVideo(playlist.pos);
-        if (!player.isVideoLoaded()) return;
-        if (playlist.isEmpty()) player.pause();
         break;
       case 'VideoLoaded':
         lastState.time = 0;
         lastState.paused = false;
         lastState.pausedByServer = false;
         chatPanel.notifyListeners();
-        if (!player.isVideoLoaded()) return;
+        if (!_canSyncPlayback) return;
         player.seekTo(
           Duration(milliseconds: 0),
         );
@@ -427,7 +424,7 @@ class AppModel extends ChangeNotifier {
         lastState.time = type.time;
         lastState.paused = true;
         chatPanel.notifyListeners();
-        if (!player.isVideoLoaded()) return;
+        if (!_canSyncPlayback) return;
         if (_personal.isLeader) return;
         final ms = (type.time * 1000).round();
         player.pause();
@@ -440,7 +437,6 @@ class AppModel extends ChangeNotifier {
         lastState.time = type.time;
         lastState.paused = false;
         chatPanel.notifyListeners();
-        if (!player.isVideoLoaded()) return;
         if (_personal.isLeader) return;
         onPlay(type);
         break;
@@ -455,11 +451,11 @@ class AppModel extends ChangeNotifier {
         onTimeSet(type);
         break;
       case 'SetRate':
-        if (_personal.isLeader) return;
+        if (_personal.isLeader || !_canSyncPlayback) return;
         player.setPlaybackSpeed(data.setRate?.rate ?? 1);
         break;
       case 'Rewind':
-        if (!player.isVideoLoaded()) return;
+        if (!_canSyncPlayback) return;
         final type = data.rewind!;
         lastState.time = type.time;
         final ms = (type.time * 1000 + 500).round();
@@ -489,7 +485,7 @@ class AppModel extends ChangeNotifier {
         break;
       case 'ClearPlaylist':
         playlist.clear();
-        if (playlist.isEmpty()) player.pause();
+        player.loadVideo(playlist.pos);
         break;
       case 'ShufflePlaylist': // server-only
         break;
@@ -520,7 +516,7 @@ class AppModel extends ChangeNotifier {
   }
 
   void onTimeGet(GetTime type) async {
-    if (!player.isVideoLoaded()) return;
+    if (!_canSyncPlayback) return;
 
     final rateFuture = player.getPlaybackSpeed();
     rateFuture.then((rate) {
@@ -530,6 +526,7 @@ class AppModel extends ChangeNotifier {
     });
 
     final posD = await player.getPosition();
+    if (!_canSyncPlayback) return;
     final newTime = type.time;
     final time = posD.inMilliseconds / 1000;
     if (_personal.isLeader) {
@@ -565,6 +562,7 @@ class AppModel extends ChangeNotifier {
   void onPlay(Pause type) async {
     final newTime = type.time;
     final posD = await player.getPosition();
+    if (!_canSyncPlayback) return;
     final time = posD.inMilliseconds / 1000;
     if ((time - newTime).abs() >= synchThreshold) {
       final ms = (newTime * 1000).round();
@@ -577,6 +575,7 @@ class AppModel extends ChangeNotifier {
 
   void onTimeSet(Pause type) async {
     final posD = await player.getPosition();
+    if (!_canSyncPlayback) return;
     final newTime = type.time;
     final time = posD.inMilliseconds / 1000;
     if ((time - newTime).abs() < synchThreshold) return;

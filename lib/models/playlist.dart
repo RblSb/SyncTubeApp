@@ -123,7 +123,8 @@ class PlaylistModel extends ChangeNotifier {
     if (index == _pos && !wasPlayable) _app.player.loadVideo(index);
   }
 
-  void skipItem() {
+  void skipItem(int pos) {
+    _pos = pos;
     final item = _videoList[_pos];
     if (!item.isTemp) {
       _pos++;

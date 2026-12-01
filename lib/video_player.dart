@@ -79,9 +79,8 @@ class VideoPlayerScreen extends StatelessWidget {
             children: [
               FittedBox(
                 fit: player.isFitWidth ? BoxFit.fitWidth : BoxFit.contain,
-                child: SizedBox(
-                  width: player.controller?.value.aspectRatio ?? 16 / 9,
-                  height: 1,
+                child: SizedBox.fromSize(
+                  size: player.controller!.value.size,
                   child: VideoPlayer(player.controller!),
                 ),
               ),
